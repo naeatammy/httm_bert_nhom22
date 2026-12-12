@@ -1,6 +1,23 @@
-# BERT fine-tuning experiments — nhóm 22
+# Thông tin đề tài
 
-This repository collects the group's BERT fine-tuning code, experimental decisions, dataset notes, plan, results, and report. The completed experiments fine-tune the public `google-bert/bert-base-uncased` checkpoint; they do not pretrain BERT from scratch.
+- **Học phần:** Các hệ thống thông minh
+- **Lớp học phần:** Nhóm 22Nh10
+- **Tên đề tài:** Tái lập một phần BERT-base trên SST-2 và SQuAD v1.1 dưới giới hạn tài nguyên Colab miễn phí
+- **Bài báo nền tảng:** *BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding* — Devlin et al. (2019)
+
+## Thành viên nhóm
+
+| Thành viên | GitHub ID |
+| --- | --- |
+| Nguyễn Đắc Nguyên Tâm | [@naeatammy](https://github.com/naeatammy) |
+| Lê Tôn Thanh An | [@Thanhan0409](https://github.com/Thanhan0409) |
+| Trần Anh Đức | [@Duc123-Tran](https://github.com/Duc123-Tran) |
+
+## Tổng quan
+
+Nhóm fine-tune checkpoint BERT-base công khai trên SST-2 và SQuAD v1.1. Đây là các thí nghiệm downstream, không huấn luyện BERT từ đầu.
+
+This repository collects the group's BERT fine-tuning code, experimental decisions, dataset notes, plan, results, and report. The completed experiments fine-tune the public `google-bert/bert-base-uncased` checkpoint.
 
 ## Experiments
 
