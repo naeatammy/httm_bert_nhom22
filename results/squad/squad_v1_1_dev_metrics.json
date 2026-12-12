@@ -1,0 +1,12 @@
+{
+  "exact_match": 80.68117313150425,
+  "f1": 88.37225271821033,
+  "n_validation": 10570,
+  "learning_rate": 5e-05,
+  "epochs": 3,
+  "seed": 42,
+  "max_length": 384,
+  "doc_stride": 128,
+  "effective_batch_size": 32,
+  "train_seconds_this_session": 5809.111243247986
+}

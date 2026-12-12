@@ -1,0 +1,14 @@
+{
+  "run_id": "sweep_lr_2em05_seed_42",
+  "learning_rate": 2e-05,
+  "seed": 42,
+  "best_validation_accuracy": 0.9311926605504587,
+  "best_epoch": 2,
+  "epochs": 3,
+  "max_length": 128,
+  "effective_batch_size": 32,
+  "elapsed_seconds_this_session": 1532.3771274089813,
+  "model_name": "google-bert/bert-base-uncased",
+  "device": "cuda",
+  "fp16": true
+}
