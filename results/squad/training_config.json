@@ -1,0 +1,13 @@
+{
+  "model": "google-bert/bert-base-uncased",
+  "dataset": "squad",
+  "seed": 42,
+  "learning_rate": 5e-05,
+  "epochs": 3,
+  "max_length": 384,
+  "doc_stride": 128,
+  "per_device_train_batch": 8,
+  "gradient_accumulation_steps": 4,
+  "effective_batch_size": 32,
+  "precision": "fp16"
+}

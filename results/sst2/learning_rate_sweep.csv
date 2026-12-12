@@ -1,0 +1,5 @@
+run_id,learning_rate,best_epoch,validation_accuracy
+sweep_lr_2em05_seed_42,2e-05,2,0.9311926605504587
+sweep_lr_3em05_seed_42,3e-05,1,0.9277522935779816
+sweep_lr_4em05_seed_42,4e-05,3,0.9231651376146789
+sweep_lr_5em05_seed_42,5e-05,3,0.9231651376146789

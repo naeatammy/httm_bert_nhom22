@@ -1,0 +1,19 @@
+# Runtime caches and generated model/checkpoint weights
+__pycache__/
+.ipynb_checkpoints/
+.cache/
+hf_cache/
+checkpoints/
+active_checkpoints/
+final_model/
+*.safetensors
+pytorch_model.bin
+*.zip
+
+# LaTeX build intermediates
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc
+report/*.lof
+report/*.lot

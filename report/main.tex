@@ -1,0 +1,455 @@
+% Báo cáo thực nghiệm theo cấu trúc và quy ước trình bày của Springer Computer Science Proceedings.
+% Biên dịch bằng XeLaTeX. Thay các trường trong ngoặc vuông bằng thông tin thật của nhóm.
+\documentclass[10pt,a4paper]{article}
+\usepackage{fontspec}
+\setmainfont{TeX Gyre Termes}
+\usepackage[vietnamese,english]{babel}
+\selectlanguage{vietnamese}
+\usepackage[a4paper,textwidth=122mm,textheight=193mm,centering]{geometry}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{booktabs,tabularx,array}
+\usepackage{caption}
+\usepackage{titlesec}
+\captionsetup{font=small,labelfont=bf,justification=centering}
+\usepackage[numbers,square,sort&compress]{natbib}
+\usepackage{amsmath,amssymb}
+\usepackage{needspace}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=*}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue,pdfauthor={[Tên nhóm]},pdftitle={Tái lập một phần BERT-base trên SST-2 và SQuAD v1.1}}
+\setlength{\parindent}{1em}
+\setlength{\parskip}{0pt}
+\setlength{\emergencystretch}{2em}
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{2}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small BERT-base: SST-2 và SQuAD}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\refname}{Tài liệu tham khảo}
+\renewcommand{\bibsection}{\section*{Tài liệu tham khảo}}
+\setlength{\headheight}{14pt}
+\captionsetup[table]{position=top}
+\captionsetup[figure]{position=bottom}
+\titleformat{\section}{\bfseries\fontsize{12}{14}\selectfont}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\bfseries\fontsize{10}{12}\selectfont}{\thesubsection}{0.7em}{}
+\titleformat{\subsubsection}[runin]{\bfseries\fontsize{10}{12}\selectfont}{\thesubsubsection}{0.5em}{}[.]
+\titleformat{\paragraph}[runin]{\itshape\fontsize{10}{12}\selectfont}{\theparagraph}{0.5em}{}[.]
+\titlespacing*{\section}{0pt}{1.2ex plus .3ex}{0.6ex}
+\titlespacing*{\subsection}{0pt}{1.0ex plus .2ex}{0.4ex}
+\titlespacing*{\subsubsection}{0pt}{0.8ex}{0.4em}
+\titlespacing*{\paragraph}{0pt}{0.7ex}{0.4em}
+
+\begin{document}
+\thispagestyle{empty}
+\begin{center}
+{\bfseries\fontsize{14}{17}\selectfont Tái lập một phần BERT-base trên SST-2 và SQuAD v1.1 dưới giới hạn tài nguyên Colab miễn phí\par}
+\vspace{1.4em}
+{\fontsize{10}{12}\selectfont [Tên sinh viên 1]\textsuperscript{1}, [Tên sinh viên 2]\textsuperscript{1}, [Tên sinh viên 3]\textsuperscript{1}\par}
+\vspace{0.5em}
+{\fontsize{9}{11}\selectfont \textsuperscript{1}[Khoa/Trường], [Tên học phần hoặc lớp]\par
+\texttt{[email liên hệ của nhóm]}\par}
+\end{center}
+\vspace{1.1em}
+\noindent\textbf{Tóm tắt.} Báo cáo này tái lập một phần hai thí nghiệm downstream của BERT-base trên SST-2 và SQuAD v1.1 bằng checkpoint tiền huấn luyện công khai và GPU Colab. Với SST-2, nhóm sweep bốn learning rate rồi chạy năm seed ở cấu hình được chọn; accuracy validation trung bình đạt 92,96\% (SD 0,33 điểm phần trăm), so với mốc dev 92,9\% trong bài gốc. Với SQuAD v1.1, nhóm fine-tune một cấu hình duy nhất (learning rate $5\times10^{-5}$, ba epoch, batch hiệu dụng 32) trên seed 42. Trên 10.570 câu hỏi dev, mô hình đạt 80,68 EM và 88,37 F1, so với 80,8 EM và 88,5 F1 của BERT-base trong bài gốc; chênh lệch lần lượt là $-0,12$ và $-0,13$ điểm phần trăm. Lượt train SQuAD mất khoảng 96,8 phút theo log. Kết quả hai tác vụ gần các mốc dev tương ứng, nhưng SST-2 có năm seed còn SQuAD chỉ có một run. Nhóm không tiền huấn luyện lại BERT, không chạy toàn bộ benchmark và không gộp các metric khác bản chất.\par
+\vspace{0.5em}
+\noindent\textbf{Từ khóa:} BERT, SST-2, SQuAD v1.1, GLUE, hỏi đáp trích xuất, fine-tuning, tái lập thực nghiệm.
+
+\section{Đặt vấn đề}
+
+Các mô hình ngôn ngữ tiền huấn luyện đã thay đổi cách xây dựng hệ thống xử lý ngôn ngữ tự nhiên. Thay vì bắt đầu từ một mạng chưa biết gì cho từng tác vụ, mô hình có thể học biểu diễn từ lượng văn bản lớn trước, rồi được tinh chỉnh trên một tập dữ liệu nhỏ có nhãn. Cách chuyển giao này có ý nghĩa thực tế với nhóm nghiên cứu sinh viên vì phần tốn kém nhất --- tiền huấn luyện --- có thể được dùng lại, trong khi một thí nghiệm downstream vẫn được triển khai và đánh giá độc lập.
+
+BERT là một ví dụ có ảnh hưởng của hướng tiếp cận đó. Mô hình dùng Transformer encoder hai chiều và được tiền huấn luyện bằng dự đoán các token bị che cùng mục tiêu dự đoán quan hệ giữa hai đoạn văn bản. Sau đó, một lớp đầu ra nhỏ được thêm vào và toàn bộ tham số được fine-tune cho từng tác vụ. Bài báo gốc trình bày kết quả trên GLUE, SQuAD, SWAG và một số nghiên cứu ablation; kết quả GLUE thể hiện rõ rằng một checkpoint chung có thể thích nghi với nhiều dạng nhiệm vụ khác nhau \cite{devlin,wangglue}.
+
+Tuy nhiên, tái lập toàn bộ quy trình của bài báo không phù hợp với nguồn lực của một nhóm sinh viên sử dụng Colab miễn phí. Tác giả BERT tiền huấn luyện BERT-base trên kho văn bản rất lớn bằng cụm TPU trong nhiều ngày. Vì vậy, phạm vi hợp lý là tái lập các thí nghiệm downstream bằng checkpoint tiền huấn luyện công khai. Nghiên cứu chọn SST-2 (phân loại cảm xúc) và SQuAD v1.1 (hỏi đáp trích xuất) để kiểm tra hai dạng tác vụ khác nhau; cả hai đều có tập dev gắn nhãn và mốc BERT-base trong bài gốc.
+
+Mục tiêu không phải trình bày lại toàn bộ bài báo mà kiểm tra: (1) fine-tuning BERT-base có đạt SST-2 validation gần mốc dev 92,9\% khi thay learning rate và seed hay không; (2) một lượt fine-tuning SQuAD v1.1 có đạt EM/F1 gần mốc dev tương ứng hay không? Câu hỏi thứ hai mở rộng phép thử từ phân loại câu sang dự đoán span trong đoạn văn.
+
+Báo cáo ghi lại hai triển khai do nhóm tự chạy: sweep bốn learning rate và năm seed SST-2; cùng một cấu hình SQuAD v1.1 với seed 42. Chúng tôi dùng accuracy mean/SD cho SST-2, EM/F1 cho SQuAD và đưa cả hai vào bảng so sánh với mốc dev bài gốc. Phần thảo luận nêu khác biệt protocol và giới hạn do SQuAD chưa lặp nhiều seed.
+
+Phần còn lại được tổ chức theo logic IMRaD: Phần 2 mô tả thiết kế và quy trình; Phần 3 trình bày kết quả; Phần 4 diễn giải, so sánh và nêu hạn chế; Phần 5 kết luận các phát hiện thực nghiệm. Cách tổ chức này giúp người đọc tách biệt quy trình đã thực hiện, số liệu quan sát được và phần giải thích của nhóm.
+
+\section{Phương pháp}
+
+\subsection{Thiết kế tái lập}
+
+Đây là nghiên cứu tái lập một phần hai thí nghiệm downstream. Với SST-2, nhóm fine-tune encoder và đầu phân loại; với SQuAD v1.1, nhóm fine-tune encoder và đầu dự đoán vị trí bắt đầu/kết thúc đáp án. Chúng tôi không tái tạo tiền huấn luyện MLM/NSP, không dùng BERT-large, không chạy SWAG hay ablation pretraining. Hai tác vụ kiểm tra transfer learning trong giới hạn GPU Colab.
+
+Thiết kế gồm một bước dò siêu tham số và một bước kiểm tra độ biến thiên theo seed. Trong bước thứ nhất, mỗi learning rate được chạy ba epoch với seed 42; giá trị accuracy validation tốt nhất trong ba epoch là điểm của cấu hình. Learning rate có điểm cao nhất được chọn cho bước thứ hai. Trong bước thứ hai, cấu hình được chọn được chạy với năm seed 13, 21, 42, 87 và 100. Mỗi seed tạo một lượt huấn luyện riêng, với khởi tạo lớp phân loại và thứ tự xáo trộn dữ liệu được điều khiển bởi seed.
+
+Với SST-2, validation dùng cho chọn cấu hình và báo cáo cuối; split test GLUE không có nhãn công khai. Với SQuAD, nhóm chạy một cấu hình cố định và đánh giá trên dev có 10.570 câu hỏi. Kết quả SQuAD lấy từ metrics JSON, CSV dự đoán, training log và checkpoint trong hai ZIP người dùng cung cấp. Việc tái sử dụng SST-2 validation để chọn learning rate/epoch có thể làm ước lượng lạc quan; SQuAD chưa được lặp nhiều seed.
+
+\subsection{Dữ liệu SST-2}
+
+SST-2 là tập phân loại nhị phân cảm xúc câu, có nguồn gốc từ Stanford Sentiment Treebank và được đưa vào GLUE \cite{socher,wangglue}. Mỗi mẫu gồm một câu đánh giá phim và nhãn cảm xúc âm hoặc dương. Theo bản phân phối được tải trong thí nghiệm, train có 67.349 mẫu; validation có 872 mẫu và nhãn của split này được dùng để tính accuracy. Split test chứa 1.821 câu nhưng nhãn không được công khai qua bản tải thông thường, do đó nhóm chỉ xuất dự đoán và không báo cáo test accuracy.
+
+Dữ liệu được tải trong notebook bằng cấu hình SST-2 của repository \texttt{nyu-mll/glue} trên Hugging Face Datasets \cite{lhoest}. Trường văn bản là \texttt{sentence}; nhãn 0 biểu thị negative và nhãn 1 biểu thị positive. Chúng tôi giữ nguyên train/validation do benchmark cung cấp, không trộn validation vào train và không tự chia lại dữ liệu. Tokenizer \texttt{bert-base-uncased} chuyển văn bản thành WordPiece, thêm token đặc biệt và cắt/đệm chuỗi đến tối đa 128 token.
+
+\subsection{Dữ liệu SQuAD v1.1}
+
+SQuAD v1.1 là tập hỏi đáp trích xuất: mỗi mẫu gồm câu hỏi, đoạn văn Wikipedia và một hoặc nhiều đáp án được đánh dấu bằng văn bản cùng vị trí ký tự \cite{rajpurkar}. Nhóm dùng split train/validation của cấu hình \texttt{squad} trên Hugging Face Datasets; validation có 10.570 câu hỏi theo file dự đoán đã xuất. Tokenizer nhận cặp câu hỏi--context, cắt chuỗi phía context tại 384 token và dùng cửa sổ chồng lấp stride 128. Nhãn huấn luyện là chỉ số token bắt đầu/kết thúc của span đáp án; cửa sổ không chứa đáp án được gán vị trí CLS.
+
+\subsection{Mô hình và hàm mục tiêu}
+
+Checkpoint \texttt{google-bert/bert-base-uncased} có 12 lớp Transformer, hidden size 768, 12 attention head và khoảng 110 triệu tham số. Với SST-2, biểu diễn \texttt{[CLS]} đi qua lớp tuyến tính hai nhãn. Với SQuAD, biểu diễn token đi qua đầu QA tuyến tính để tạo logits vị trí bắt đầu/kết thúc; đầu QA được khởi tạo mới, encoder lấy từ checkpoint tiền huấn luyện. Không dùng checkpoint fine-tuned sẵn. Loss QA là tổng cross-entropy vị trí start và end:
+
+Với một câu đã token hóa $x_i$, encoder tạo biểu diễn $h_i^{[CLS]}$. Lớp phân loại ánh xạ biểu diễn này thành xác suất cho hai nhãn:
+\begin{equation}
+ p(y\mid x_i)=\operatorname{softmax}(W h_i^{[CLS]}+b),
+\end{equation}
+trong đó $W$ và $b$ là tham số của đầu phân loại. Tối ưu dùng cross-entropy trung bình trên batch:
+\begin{equation}
+ \mathcal{L}_{\mathrm{cls}}=-\frac{1}{N}\sum_{i=1}^{N}\log p(y_i\mid x_i),\qquad \mathcal{L}_{\mathrm{QA}}=\mathcal{L}_{start}+\mathcal{L}_{end}.
+\end{equation}
+Mỗi bước cập nhật lan truyền gradient qua encoder và đầu ra tác vụ. Optimizer là AdamW với weight decay 0,01; scheduler giảm learning rate tuyến tính sau warm-up 10\% tổng số bước. Đây là cấu hình ghi trong notebook.
+
+\subsection{Cấu hình huấn luyện}
+
+Bài báo gốc fine-tune GLUE với batch 32, ba epoch và chọn learning rate trong khoảng $2$--$5\times10^{-5}$. Với SST-2, nhóm dùng batch hiệu dụng 32, ba epoch và sweep đủ bốn learning rate; batch vi mô 16 kết hợp tích lũy gradient 2, max length 128. Với SQuAD v1.1, nhóm chạy một cấu hình: learning rate $5\times10^{-5}$, ba epoch, batch vi mô 8 và tích lũy gradient 4 (batch hiệu dụng 32), max length 384, stride 128, seed 42 và fp16. Run đạt 8.298 optimizer steps; log ghi thời gian train 5.808 giây (khoảng 96,8 phút), chưa tính tải dữ liệu, preprocessing và đánh giá. SQuAD không có sweep hay lặp seed nên đây là kết quả một run.
+
+Huấn luyện dùng fp16 khi CUDA khả dụng. Riêng SST-2, sau mỗi epoch nhóm tính accuracy/loss validation và chọn checkpoint theo accuracy. Với SQuAD, notebook lưu checkpoint theo epoch nhưng chỉ tính EM/F1 sau lượt train; model được đánh giá là trọng số cuối epoch 3, không phải checkpoint được chọn theo dev EM/F1. Checkpoint gồm optimizer/scheduler để resume nếu runtime bị ngắt; model/tokenizer được lưu riêng cho suy luận.
+
+Các lượt SST-2 gồm bốn learning rate với seed 42, một baseline ban đầu ở $3\times10^{-5}$ và năm lượt độc lập tại learning rate được chọn (10 run). Baseline là lượt thăm dò; run $3\times10^{-5}$ trong baseline và sweep trùng cấu hình danh nghĩa nhưng được giữ riêng trong hồ sơ. Ngoài ra, nhóm chạy một lượt SQuAD v1.1 với seed 42, không sweep và không lặp seed.
+
+\subsection{Lịch chạy và chi phí thực nghiệm}
+
+Bảng~\ref{tab:runplan} tách các lượt SST-2 khỏi lượt SQuAD để người đọc không nhầm sweep với lần đánh giá đa seed. Với SST-2, baseline chạy trước để kiểm tra pipeline, tiếp đó là sweep và năm seed cuối. SQuAD là thực nghiệm bổ sung có cấu hình độc lập.
+
+\begin{table}[ht]
+\centering
+\caption{Các giai đoạn thực nghiệm và vai trò của từng nhóm run.}
+\label{tab:runplan}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.25\linewidth}c>{\raggedright\arraybackslash}p{0.32\linewidth}X}
+\toprule
+Giai đoạn & Số run & Cấu hình thay đổi & Mục đích\\
+\midrule
+Baseline & 1 & $3\times10^{-5}$, seed 42 & Kiểm tra quy trình và lưu mốc ban đầu\\
+Learning-rate sweep & 4 & Bốn learning rate, seed 42 & Chọn learning rate theo validation\\
+Đánh giá đa seed & 5 & Learning rate $2\times10^{-5}$, seeds 13/21/42/87/100 & Ước lượng mean và biến thiên theo seed\\
+SQuAD v1.1 & 1 & $5\times10^{-5}$, seed 42, 3 epoch & Fine-tune QA; báo cáo EM/F1\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Với 67.349 mẫu SST-2 và batch vi mô 16, mỗi epoch có 4.210 lượt đọc batch. Năm seed SST-2 cuối tổng cộng khoảng 122 phút theo các phiên được ghi nhận, chưa gồm sweep, baseline và setup. Riêng SQuAD, thời gian train ghi trong log là khoảng 96,8 phút cho ba epoch. Các giá trị này mô tả phiên Colab cụ thể, không phải benchmark phần cứng; thời gian SQuAD chưa gồm tải dữ liệu, preprocessing và đánh giá.
+
+\subsection{Chỉ số đánh giá và phân tích}
+
+Metric chính là accuracy trên 872 mẫu validation. Với $n$ mẫu, accuracy được tính bằng tỷ lệ dự đoán đúng:
+\begin{equation}
+ \operatorname{Acc}=\frac{TP+TN}{TP+TN+FP+FN}.
+\end{equation}
+Chúng tôi cũng báo cáo precision, recall và F1 cho lớp positive. Precision đo tỷ lệ dự đoán positive đúng; recall đo tỷ lệ mẫu positive thực tế được nhận diện; F1 là trung bình điều hòa của precision và recall:
+\begin{equation}
+ P=\frac{TP}{TP+FP},\qquad R=\frac{TP}{TP+FN},\qquad F_1=\frac{2PR}{P+R}.
+\end{equation}
+Accuracy của mỗi seed là best validation accuracy trong ba epoch. Kết quả đa seed được tóm tắt bằng trung bình mẫu và độ lệch chuẩn mẫu:
+\begin{equation}
+ \bar{x}=\frac{1}{K}\sum_{k=1}^{K}x_k,\qquad
+ s=\sqrt{\frac{1}{K-1}\sum_{k=1}^{K}(x_k-\bar{x})^2}.
+\end{equation}
+Độ lệch chuẩn được báo cáo theo điểm phần trăm; không kiểm định giả thuyết vì số seed nhỏ. Với SQuAD, exact match chuẩn hóa câu trả lời rồi kiểm tra khớp hoàn toàn; token F1 tính overlap token với đáp án tham chiếu và lấy điểm cao nhất qua các tham chiếu. EM/F1 được tính trung bình trên 10.570 câu dev. Hai metric QA không cùng thang đo với accuracy SST-2 nên chỉ đối chiếu từng metric với bài gốc.
+
+\subsection{Môi trường và khả năng tái lập}
+
+Các run được thực hiện trên Colab với CUDA/fp16. Metadata SST-2 ghi Transformers 4.57.6; cấu hình SQuAD ghi Transformers 4.46.3. Archive không ghi tên GPU, phiên bản PyTorch/Datasets hay revision dataset cụ thể. Notebook, metrics, dự đoán, log và hình của hai thí nghiệm được giữ thành artifact; model/tokenizer SQuAD có trong ZIP đầu ra nhóm gửi.
+
+\section{Kết quả}
+
+\subsection{Dò learning rate}
+
+Bảng~\ref{tab:sweep} tổng hợp accuracy validation tốt nhất trong ba epoch ở mỗi learning rate. Mức $2\times10^{-5}$ đạt 93,12\% ở epoch 2 và là cấu hình được chọn. Kết quả giảm dần hoặc không cải thiện khi learning rate tăng; $4\times10^{-5}$ và $5\times10^{-5}$ cùng đạt 92,32\% ở epoch 3. Sai khác cực đại giữa các learning rate là 0,80 điểm phần trăm, tương đương khoảng bảy dự đoán trong split 872 mẫu.
+
+\begin{table}[ht]
+\centering
+\caption{Kết quả sweep learning rate trên SST-2 validation. Mỗi cấu hình dùng seed 42 và chọn epoch có accuracy cao nhất.}
+\label{tab:sweep}
+\begin{tabular}{ccc}
+\toprule
+Learning rate & Epoch tốt nhất & Accuracy (\%)\\
+\midrule
+$2\times10^{-5}$ & 2 & 93,12\\
+$3\times10^{-5}$ & 1 & 92,78\\
+$4\times10^{-5}$ & 3 & 92,32\\
+$5\times10^{-5}$ & 3 & 92,32\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Hình~\ref{fig:sweep} thể hiện hai kết quả của thí nghiệm: độ nhạy theo learning rate và biến thiên giữa năm seed ở learning rate được chọn. Đồ thị phóng đại trục tung quanh miền 90--95\% nhằm giúp thấy chênh lệch nhỏ; vì vậy chiều cao cột không biểu thị thang accuracy từ 0 đến 100\%.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{sweep_seed_comparison.png}
+\caption{Accuracy trên validation theo learning rate và theo seed. Đường nét đứt biểu thị trung bình năm seed.}
+\label{fig:sweep}
+\end{figure}
+
+\subsection{Độ biến thiên qua năm seed}
+
+Với learning rate $2\times10^{-5}$, năm seed đạt lần lượt 92,66\%, 92,78\%, 92,78\%, 93,12\% và 93,46\% (Bảng~\ref{tab:seeds}). Trung bình là 92,96\%; độ lệch chuẩn mẫu là 0,33 điểm phần trăm. Biên độ từ thấp nhất đến cao nhất là 0,80 điểm phần trăm. Model được export để dùng tiếp là seed 100, đạt 93,46\% ở epoch 3; đây là kết quả tốt nhất trong năm run, không phải kết quả trung bình.
+
+\begin{table}[ht]
+\centering
+\caption{Kết quả tốt nhất trên validation của năm lần fine-tuning độc lập tại learning rate $2\times10^{-5}$.}
+\label{tab:seeds}
+\begin{tabular}{cccc}
+\toprule
+Seed & Epoch tốt nhất & Accuracy (\%) & Thời gian ghi nhận (phút)\\
+\midrule
+13 & 2 & 92,66 & 25,1\\
+21 & 3 & 92,78 & 25,8\\
+42 & 3 & 92,78 & 18,0\\
+87 & 3 & 93,12 & 26,9\\
+100 & 3 & 93,46 & 26,2\\
+\midrule
+Trung bình $\pm$ SD & -- & $92,96\pm0,33$ & --\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Mỗi validation prediction tương ứng một trong 872 câu, nên một mẫu thay đổi accuracy khoảng 0,115 điểm phần trăm. Độ lệch giữa hai seed cực trị tương ứng khoảng bảy câu. Do đó, biến thiên quan sát được không lớn theo thang điểm tổng thể, nhưng đủ để thay đổi thứ tự giữa các learning rate nếu chỉ thực hiện một lần chạy.
+
+\subsection{Metric chi tiết của model được chọn}
+
+Trên validation, seed 100 đạt accuracy 93,46\%, precision 93,10\%, recall 94,14\% và F1 93,62\%. Ma trận nhầm lẫn có 397 negative được phân loại đúng, 418 positive được phân loại đúng, 31 false positive và 26 false negative (Hình~\ref{fig:cm}). Mô hình bỏ sót ít mẫu positive hơn số negative bị gán nhầm thành positive. Các metric precision/recall/F1 được tính theo lớp positive; vì thế chúng không thay thế accuracy khi so với bảng SST-2 của bài báo.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.83\linewidth]{validation_confusion_matrix.png}
+\caption{Ma trận nhầm lẫn của model seed 100 trên 872 mẫu validation.}
+\label{fig:cm}
+\end{figure}
+
+Hình~\ref{fig:curves} cho thấy train loss giảm từ 0,253 xuống 0,074 trong ba epoch, trong khi validation accuracy tăng từ 92,32\% lên 93,46\%. Validation loss gần như giữ nguyên giữa epoch 1 và 2, sau đó tăng từ 0,218 lên 0,256 ở epoch 3. Hai xu hướng này không mâu thuẫn: accuracy chỉ quan tâm nhãn dự đoán đúng/sai, còn cross-entropy phạt mạnh những dự đoán sai nhưng quá tự tin. Vì checkpoint được chọn theo accuracy như đã định trước, epoch 3 được lưu dù validation loss cao hơn.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{training_curves.png}
+\caption{Train loss, validation loss và validation accuracy của seed 100 theo epoch.}
+\label{fig:curves}
+\end{figure}
+
+\subsection{Kết quả theo từng lớp}
+
+Tập validation có 428 câu negative và 444 câu positive theo ma trận nhầm lẫn. Hai lớp có số lượng gần cân bằng, nên accuracy không bị chi phối mạnh bởi một lớp áp đảo. Bảng~\ref{tab:classmetrics} cho thấy mô hình nhận diện positive với recall 94,14\%, cao hơn recall negative 92,76\%. Ngược lại, precision negative 93,85\% nhỉnh hơn precision positive 93,10\%. Chênh lệch giữa các chỉ số quanh một điểm phần trăm, phù hợp với 57 lỗi quan sát được và không cho thấy sự sụp đổ hiệu năng trên một lớp.
+
+\begin{table}[ht]
+\centering
+\caption{Metric theo lớp của model seed 100 trên validation.}
+\label{tab:classmetrics}
+\small
+\begin{tabular}{lcccc}
+\toprule
+Lớp & Support & Precision (\%) & Recall (\%) & F1 (\%)\\
+\midrule
+Negative & 428 & 93,85 & 92,76 & 93,30\\
+Positive & 444 & 93,10 & 94,14 & 93,62\\
+Macro average & 872 & 93,47 & 93,45 & 93,46\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Do lớp dương là lớp positive được dùng cho metric F1 chính trong notebook, bảng này làm rõ rằng 93,62\% là F1 của lớp positive, còn macro-F1 xấp xỉ 93,46\%. Các giá trị theo lớp được tính lại từ ma trận nhầm lẫn và nhãn validation, không phải từ test. Cân bằng lớp gần nhau hỗ trợ dùng accuracy làm metric chính, nhưng không loại bỏ nhu cầu xem precision/recall khi hệ thống downstream có chi phí khác nhau cho false positive và false negative.
+
+\Needspace{8\baselineskip}
+\subsection{Fine-tuning SQuAD v1.1}
+
+Một lượt chạy với seed 42 hoàn tất gần đủ ba epoch, đạt global step 8.298 và được đánh giá trên toàn bộ 10.570 câu hỏi dev. Mô hình đạt 80,68 EM và 88,37 F1. So với BERT-base single trong Bảng 2 của bài gốc (80,8 EM / 88,5 F1 trên dev), chênh lệch lần lượt là $-0,12$ và $-0,13$ điểm phần trăm. Một seed chưa cho phép ước lượng độ biến thiên giữa các lần khởi tạo.
+
+\begin{table}[ht]
+\centering
+\caption{Cấu hình và kết quả lượt fine-tuning SQuAD v1.1 của nhóm.}
+\label{tab:squadresult}
+\small
+\begin{tabularx}{0.9\linewidth}{>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+\toprule
+Thiết lập & Giá trị ghi nhận\\
+\midrule
+Checkpoint / seed & BERT-base uncased / 42\\
+Learning rate / số epoch & $5\times10^{-5}$ / 3\\
+Batch hiệu dụng / chiều dài & 32 / 384 token; stride 128\\
+Optimizer steps / thời gian train & 8.298 / 5.808 giây\\
+Validation & 10.570 câu hỏi; 80,68 EM; 88,37 F1\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Training loss giảm nhanh ở đầu lượt chạy rồi ổn định quanh 0,5 ở các bước cuối (Hình~\ref{fig:squadloss}). Notebook chỉ tính EM/F1 sau train, vì vậy không có đường cong dev metric theo epoch.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.86\linewidth]{squad_training_loss.png}
+\caption{Training loss ghi trong log SQuAD v1.1, một run seed 42.}
+\label{fig:squadloss}
+\end{figure}
+
+\subsection{Đối chiếu kết quả với bài báo gốc}
+
+Bảng~\ref{tab:papercompare} ghép kết quả nhóm với mốc dev cùng tác vụ trong bài gốc. SST-2 của bài gốc là trung bình năm khởi tạo; SQuAD BERT-base là mô hình đơn trong Bảng 2. SST-2 test 93,5\% của bài gốc được nêu riêng vì nhóm không có nhãn test để so sánh trên cùng split \cite{devlin}.
+
+\begin{table}[ht]
+\centering
+\caption{So sánh trực tiếp kết quả dev/validation của nhóm với BERT-base trong bài báo gốc. Chênh lệch tính bằng điểm phần trăm (pp).}
+\label{tab:papercompare}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.27\linewidth}c c c}
+\toprule
+Tác vụ và metric & Bài gốc (dev) & Nhóm (validation) & Chênh lệch\\
+\midrule
+SST-2 / Accuracy & 92,9\% & $92{,}96\pm0{,}33$\% & $+0,06$ pp\\
+SQuAD v1.1 / EM & 80,8 & 80,68 & $-0,12$ pp\\
+SQuAD v1.1 / Token F1 & 88,5 & 88,37 & $-0,13$ pp\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\clearpage
+\section{Thảo luận}
+
+\subsection{Mức độ tái lập}
+
+Hai kết quả gần các mốc dev: SST-2 đạt mean 92,96\% so với 92,9\%; SQuAD đạt 80,68 EM / 88,37 F1 so với 80,8 / 88,5. SST-2 gồm năm seed, SQuAD một seed, nên chỉ có thể nói điểm quan sát gần bài gốc chứ chưa xác nhận độ ổn định. Đây là tái triển khai hai pipeline downstream, không phải toàn bộ bài báo.
+
+SST-2 seed 100 đạt 93,46\% nhưng là best-of-five trên validation; mean 92,96\% phù hợp hơn để mô tả nhóm. SQuAD chưa có sweep/seed lặp nên 80,68 EM và 88,37 F1 chỉ mô tả lượt chạy đã nộp. Không gộp accuracy, EM và F1 thành một chỉ số chung hoặc xếp hạng độ khó giữa hai tác vụ.
+
+\subsection{Learning rate và seed ảnh hưởng thế nào}
+
+Trong sweep đơn seed, $2\times10^{-5}$ là lựa chọn tốt nhất và $5\times10^{-5}$ không cho lợi thế. Kết quả không chứng minh rằng learning rate nhỏ hơn luôn tốt hơn, vì mỗi điểm sweep chỉ có một seed và cùng một validation được dùng để chọn cấu hình. Tuy nhiên, chênh lệch 0,80 điểm phần trăm giữa điểm cao nhất và thấp nhất đủ để thấy rằng việc cố định một learning rate tùy ý có thể ảnh hưởng kết luận khi chỉ chạy một lượt.
+
+Các epoch tốt nhất không đồng nhất giữa seed. Seed 13 đạt đỉnh ở epoch 2 rồi giảm ở epoch 3; seed 21, 42, 87 và 100 đạt best accuracy ở epoch 3. Điều này cho thấy quy tắc chọn checkpoint theo validation có tác dụng thực tế: nếu luôn lấy epoch cuối, seed 13 sẽ giảm khoảng 0,57 điểm phần trăm so với checkpoint tốt nhất của nó. Trong khi đó, train loss giảm liên tục ở mọi run, còn validation loss có xu hướng tăng sau một số epoch. Đây là dấu hiệu cần theo dõi khi huấn luyện nhiều epoch, dù accuracy chưa giảm tương ứng trong phần lớn seed.
+
+\subsection{Vì sao kết quả có thể khác bài báo}
+
+Thứ nhất, so sánh phải ghép đúng split và metric. SST-2 dev 92,9\% đối chiếu với validation mean 92,96\%; SQuAD dev EM/F1 đối chiếu với validation 80,68/88,37. Nhóm không tính SST-2 test do thiếu nhãn. SST-2 validation được dùng chọn learning rate/epoch nên có thể hơi lạc quan; SQuAD không sweep nhưng mới có một seed.
+
+Thứ hai, implementation dùng checkpoint công khai, thư viện Transformers và fp16; SST-2 và SQuAD chạy các phiên bản Transformers khác nhau (4.57.6 và 4.46.3). Môi trường, thứ tự batch, khởi tạo đầu ra tác vụ, kernel CUDA và xử lý span có thể gây khác biệt nhỏ. Tên GPU, PyTorch/Datasets và revision dữ liệu không được lưu đầy đủ nên nhóm không phân rã tác động của từng yếu tố. Với SQuAD, decode span và xử lý cửa sổ context cũng ảnh hưởng EM/F1.
+
+Thứ ba, số lần chạy không ngang nhau giữa các tác vụ. SST-2 được nhóm lặp năm seed sau sweep, còn SQuAD mới có một run seed 42. Sai khác SQuAD dưới 0,15 pp là gần về điểm số nhưng chưa có SD để đánh giá biến thiên. Một bước mở rộng có giá trị là lặp SQuAD thêm vài seed trong cùng cấu hình, không cần sweep mới.
+
+\subsection{Động học huấn luyện và chọn epoch}
+
+Trong seed được export, train loss giảm ở mỗi epoch, còn validation accuracy tăng liên tục. Validation loss không đi theo cùng chiều ở epoch cuối. Ở nhóm năm seed, bốn lượt chọn epoch 3 và một lượt chọn epoch 2. Quan sát này cho thấy nếu báo cáo duy nhất epoch cuối hoặc chỉ train loss, người đọc có thể bỏ qua khác biệt giữa mức phù hợp trên train và chất lượng dự đoán trên validation.
+
+Quy tắc chọn epoch theo accuracy phù hợp với mục tiêu so sánh chính và cách checkpoint của notebook. Tuy nhiên, nó tạo ra một quyết định rời rạc dựa trên 872 mẫu; với một bước accuracy tương ứng khoảng 0,115 điểm phần trăm, một vài thay đổi ở dự đoán biên có thể đổi epoch được chọn. Validation loss có thể cảnh báo sự tự tin quá mức, nhưng vì nhóm không lưu logits/probability trong artifact, không thể đánh giá calibration hoặc xác nhận mẫu nào làm cross-entropy tăng. Do đó, chúng tôi mô tả đây là dấu hiệu cần theo dõi, không khẳng định mô hình đã overfit.
+
+Trong lần chạy kế tiếp, có thể lưu checkpoint riêng theo best validation loss song song với best accuracy, rồi so sánh cả hai lựa chọn trên một tập giữ lại độc lập. Nếu chỉ dùng validation hiện tại cho cả dừng sớm lẫn báo cáo, kết quả vẫn có nguy cơ lạc quan. Đây là một giới hạn của protocol và không thể giải quyết chỉ bằng cách tăng số lần chạy trên cùng split.
+
+\subsection{Mức tương đồng với protocol gốc}
+
+Bảng~\ref{tab:fidelity} phân biệt các phần được giữ gần với nghiên cứu gốc và các khác biệt bắt buộc do thiết lập tái lập. Mục tiêu của việc đối chiếu không phải khẳng định hai quy trình giống hệt nhau; nó xác định bằng chứng nào có thể so sánh và nơi nào kết luận cần dừng lại.
+
+\begin{table}[ht]
+\centering
+\caption{Đối chiếu protocol của nhóm với các thí nghiệm BERT-base được so sánh.}
+\label{tab:fidelity}
+\small
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.25\linewidth}XX}
+\toprule
+Thành phần & Bài báo gốc & Thí nghiệm của nhóm\\
+\midrule
+Mô hình & BERT-base tiền huấn luyện, fine-tune đầu-cuối & Checkpoint BERT-base công khai; lớp phân loại được khởi tạo mới\\
+Tác vụ & GLUE/SST-2; SQuAD v1.1 & Nhóm triển khai cả hai; một seed cho SQuAD\\
+Batch/epoch & Batch 32, ba epoch & Batch hiệu dụng 32, ba epoch\\
+Learning rate & Dò một số giá trị trong khoảng $2$--$5\times10^{-5}$ & Chạy đủ bốn mức $2,3,4,5\times10^{-5}$ với seed 42\\
+Tổng hợp seed & Dev BERT-base trung bình 5 khởi tạo trong bảng model-size & Năm seed tại learning rate đã chọn, báo cáo mean và SD\\
+Metric & Accuracy SST-2; EM/F1 SQuAD & So sánh metric dev tương ứng; không so trực tiếp SST-2 test\\
+Hạ tầng & Cụm TPU và phần mềm tại thời điểm nghiên cứu & Google Colab Free, CUDA/fp16; GPU cụ thể không được lưu\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Sự trùng khớp về task, kiến trúc, số epoch, batch hiệu dụng và miền learning rate làm cho phép so sánh dev có ý nghĩa hơn một thử nghiệm mới trên dataset khác. Mặt khác, khái niệm “tái lập” ở đây là tái triển khai quy trình downstream với checkpoint công khai, không phải chạy lại toàn bộ corpus pretraining, code nội bộ, phần cứng TPU hay máy chủ đánh giá GLUE. Việc nêu rõ các khác biệt giúp tránh quy kết mọi sai khác cho bản thân kiến trúc BERT.
+
+\subsection{Hành vi lỗi}
+
+Ma trận nhầm lẫn cho thấy 57 trong 872 câu bị phân loại sai. False negative là 26, ít hơn false positive là 31; do đó recall positive cao hơn precision positive. Chênh lệch này nhỏ và không đủ để kết luận mô hình có thiên lệch cảm xúc có ý nghĩa, nhất là khi tập validation chỉ có 872 mẫu. Để phân tích lỗi sâu hơn, nhóm cần lưu câu văn cùng dự đoán, xem các trường hợp phủ định, mỉa mai, câu ghép hoặc đánh giá cảm xúc trái chiều; những ví dụ này không có trong CSV dự đoán hiện tại nên báo cáo không khẳng định nguyên nhân cụ thể cho từng lỗi.
+
+Sự tăng của validation loss ở epoch 3 dù accuracy tăng lên cũng đáng lưu ý. Một khả năng là mô hình cải thiện phân loại cho một số mẫu nhưng đồng thời trở nên quá tự tin ở một số mẫu sai. Đây là cách giải thích phù hợp với định nghĩa cross-entropy, nhưng cần xem xác suất dự đoán và từng ví dụ lỗi để xác nhận. Vì artifact hiện lưu nhãn dự đoán mà không lưu logits cho validation, phân tích độ tin cậy không thể được thực hiện hồi cứu từ ZIP; đây là một cải tiến cụ thể cho lần chạy sau.
+
+\subsection{Giới hạn và giá trị của thiết lập}
+
+Báo cáo gồm hai downstream task nhưng vẫn bao phủ một phần nhỏ bài báo. SQuAD bổ sung bằng chứng cho hỏi đáp token-level, song một seed không đủ mô tả biến thiên; kết quả không suy rộng sang SWAG, các GLUE task khác, NER hay ablation pretraining. Nhóm dùng checkpoint tiền huấn luyện có sẵn, không tự tái tạo BERT pretraining.
+
+Phần tái lập cũng phụ thuộc checkpoint BERT đã được tiền huấn luyện bởi nhóm khác. Đây là điều kiện thường gặp trong transfer learning và phù hợp mục tiêu rút gọn tính toán, nhưng không thể được diễn giải như nhóm tự tái tạo quá trình pretraining. Tài nguyên miễn phí giới hạn loại GPU, thời lượng phiên và dung lượng lưu. Notebook có cơ chế checkpoint theo epoch trên Drive, song metadata không lưu chính xác phần cứng. Bên cạnh đó, chỉ một seed được dùng cho mỗi learning rate, nên thứ hạng sweep có thể thay đổi nếu lặp lại dò siêu tham số qua seed khác.
+
+Các artifact hiện có giúp kiểm tra cả hai thí nghiệm: model/tokenizer SQuAD, metric, CSV dự đoán validation, log train, hình loss và các tệp SST-2. Nếu tiếp tục, ưu tiên là lưu logits, ghi phiên bản GPU/dataset revision, và lặp SQuAD thêm seed; không cần sweep lại learning rate cho mục tiêu xác nhận biến thiên.
+
+\subsection{Độ phân giải của validation và sức mạnh kết luận}
+
+Accuracy trên validation rời rạc vì mỗi lần dự đoán sai hoặc đúng chỉ tác động một đơn vị trong 872 mẫu. Một câu tương ứng $1/872\approx0,115$ điểm phần trăm. Do đó, chênh lệch 0,06 điểm phần trăm giữa mean của nhóm và mốc 92,9\% nhỏ hơn bước đo nhỏ nhất của một lần đánh giá đơn. Mốc trong bài gốc được làm tròn đến một chữ số thập phân, nên không thể diễn giải con số +0,06 điểm như một cải thiện có ý nghĩa thực tế.
+
+Để hình dung quy mô lấy mẫu, nếu xem mỗi dự đoán validation như một phép thử Bernoulli độc lập với xác suất đúng gần 0,93, sai số chuẩn nhị thức của một accuracy là khoảng $\sqrt{0,93(1-0,93)/872}\approx0,87$ điểm phần trăm. Xấp xỉ này chỉ mô tả dao động do số mẫu, không phải khoảng tin cậy chính thức cho so sánh giữa bài báo và nhóm; hai nghiên cứu không đánh giá trên cùng hệ thống prediction và quy trình chọn model. Nó cũng không thay thế độ lệch chuẩn qua seed 0,33 điểm, vốn phản ánh một nguồn biến thiên khác. Vì thế, điểm số nên được đọc như bằng chứng rằng hiệu năng ở cùng mức, không phải phép kiểm định cho thấy phương pháp của nhóm tốt hơn.
+
+Năm seed là số lần lặp vừa đủ để báo cáo một độ phân tán sơ bộ trong giới hạn thời gian, nhưng còn ít để ước lượng chính xác đuôi phân phối kết quả. Mean và SD bị ảnh hưởng bởi từng seed; thêm seed có thể làm chúng dịch chuyển. Một thí nghiệm mở rộng nên định trước số seed, lưu đầy đủ xác suất dự đoán và báo cáo cả mean, SD, min/max lẫn khoảng tin cậy qua seed. Nếu có bộ test gắn nhãn hợp lệ, cần dùng nó một lần sau khi đóng băng cấu hình; không nên tiếp tục điều chỉnh dựa trên test.
+
+\subsection{Hàm ý cho báo cáo tái lập}
+
+Trường hợp này minh họa khác biệt giữa kể lại bài báo và báo cáo thí nghiệm của nhóm. Methods ghi cấu hình thực chạy; Results lấy số liệu từ log; Discussion đối chiếu metric dev/validation theo từng task và nêu hạn chế. Nhờ vậy, các mốc dev SST-2 và SQuAD được phân biệt với test GLUE, và việc thêm SQuAD không bị diễn giải thành tái lập toàn bộ bài báo.
+
+Một báo cáo tái lập cũng cần phân biệt điểm tốt nhất với kết quả trung tâm. Seed 100 hữu ích cho demo SST-2, nhưng mean năm seed phù hợp hơn để mô tả hiệu năng; với SQuAD, hiện mới có một điểm. Việc lưu tokenizer/config, CSV dự đoán, training log và checkpoint giúp kết quả được kiểm tra lại sau khi runtime Colab kết thúc.
+
+\section{Kết luận}
+
+Chúng tôi fine-tune BERT-base trên SST-2 và SQuAD v1.1 từ checkpoint tiền huấn luyện công khai. SST-2 đạt accuracy validation trung bình 92,96\% (SD 0,33) qua năm seed, gần mốc dev 92,9\%. Một lượt SQuAD seed 42 đạt 80,68 EM và 88,37 F1, gần mốc dev 80,8/88,5. Hai pipeline downstream được triển khai trong giới hạn Colab; SQuAD cần lặp thêm seed để đánh giá biến thiên. Nhóm không tái lập pretraining, toàn bộ benchmark hay điểm test GLUE.
+
+Kết luận cần được giới hạn bởi việc dùng validation chọn SST-2, thiếu một số metadata môi trường, và chỉ một seed SQuAD. Bước tiếp theo có giá trị nhất là lặp SQuAD thêm seed, ghi nhận môi trường và lưu logits để phân tích lỗi span.
+
+\appendix
+\section{Lịch sử validation theo epoch}
+
+Bảng~\ref{tab:epochlogs} tổng hợp metric theo epoch lấy từ các \texttt{history.json} trong thư mục \texttt{runs}. Baseline $3\times10^{-5}$ trùng cấu hình danh nghĩa với một sweep run nhưng được lưu như một lượt riêng; cả hai log giống nhau theo các metric đã lưu. Lưu ý seed 42 trong giai đoạn sweep và seed 42 trong giai đoạn năm seed là các run được lưu riêng; biến thiên quan sát được giữa chúng cũng phản ánh khác biệt thực thi ngoài seed, do đó chúng tôi không gộp hai lượt đó thành một lần chạy.
+
+\begin{table}[ht]
+\centering
+\caption{Accuracy validation theo epoch cho sweep và năm seed cuối. Giá trị tính theo phần trăm.}
+\label{tab:epochlogs}
+\small
+\begin{tabular}{lccc}
+\toprule
+Run & Epoch 1 & Epoch 2 & Epoch 3\\
+\midrule
+Sweep $2\times10^{-5}$, seed 42 & 91,97 & 93,12 & 92,78\\
+Sweep $3\times10^{-5}$, seed 42 & 92,78 & 92,78 & 92,55\\
+Sweep $4\times10^{-5}$, seed 42 & 91,74 & 91,86 & 92,32\\
+Sweep $5\times10^{-5}$, seed 42 & 92,20 & 92,09 & 92,32\\
+Final $2\times10^{-5}$, seed 13 & 92,09 & 92,66 & 92,09\\
+Final $2\times10^{-5}$, seed 21 & 91,28 & 92,43 & 92,78\\
+Final $2\times10^{-5}$, seed 42 & 91,97 & 92,32 & 92,78\\
+Final $2\times10^{-5}$, seed 87 & 90,94 & 91,51 & 93,12\\
+Final $2\times10^{-5}$, seed 100 & 92,32 & 93,12 & 93,46\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section*{Tuyên bố}
+\textbf{Lợi ích cạnh tranh.} Nhóm không khai báo lợi ích cạnh tranh liên quan đến nội dung báo cáo.\\
+\textbf{Nguồn dữ liệu và mã.} SST-2 được tải từ cấu hình GLUE công khai; SQuAD v1.1 từ Hugging Face Datasets. Notebook, metric, dự đoán, log và biểu đồ của hai tác vụ được lưu kèm hồ sơ. Nhãn GLUE test không có trong dữ liệu nhóm dùng.
+
+\setlength{\bibsep}{0pt}
+\begin{thebibliography}{9}
+\bibitem{devlin}
+J. Devlin, M.-W. Chang, K. Lee, K. Toutanova: BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding. In: Proceedings of NAACL-HLT 2019, vol. 1, pp. 4171--4186 (2019). \url{https://doi.org/10.18653/v1/N19-1423}
+
+\bibitem{wangglue}
+A. Wang, A. Singh, J. Michael, F. Hill, O. Levy, S. Bowman: GLUE: A Multi-Task Benchmark and Analysis Platform. In: Proceedings of the 2018 EMNLP Workshop BlackboxNLP, pp. 353--355 (2018). \url{https://doi.org/10.18653/v1/W18-5446}
+
+\bibitem{rajpurkar}
+P. Rajpurkar, J. Zhang, K. Lopyrev, P. Liang: SQuAD: 100,000+ Questions for Machine Comprehension of Text. In: Proceedings of EMNLP 2016, pp. 2383--2392 (2016). \url{https://doi.org/10.18653/v1/D16-1264}
+
+\bibitem{socher}
+R. Socher, A. Perelygin, J. Wu, J. Chuang, C. Manning, A. Ng, C. Potts: Recursive Deep Models for Semantic Compositionality Over a Sentiment Treebank. In: Proceedings of EMNLP 2013, pp. 1631--1642 (2013). \url{https://doi.org/10.3115/v1/D13-1170}
+
+\bibitem{wolf}
+T. Wolf et al.: Transformers: State-of-the-Art Natural Language Processing. In: Proceedings of EMNLP: System Demonstrations, pp. 38--45 (2020). \url{https://doi.org/10.18653/v1/2020.emnlp-demos.6}
+
+\bibitem{lhoest}
+Q. Lhoest et al.: Datasets: A Community Library for Natural Language Processing. In: Proceedings of EMNLP: System Demonstrations, pp. 175--184 (2021). \url{https://doi.org/10.18653/v1/2021.emnlp-demo.21}
+\end{thebibliography}
+
+\end{document}
