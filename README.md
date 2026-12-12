@@ -15,39 +15,37 @@
 
 ## Tổng quan
 
-Nhóm fine-tune checkpoint BERT-base công khai trên SST-2 và SQuAD v1.1. Đây là các thí nghiệm downstream, không huấn luyện BERT từ đầu.
+Kho lưu trữ này tập hợp mã fine-tune BERT, các quyết định thực nghiệm, thông tin bộ dữ liệu, kế hoạch, kết quả và báo cáo của nhóm. Các thí nghiệm đã hoàn thành sử dụng checkpoint công khai `google-bert/bert-base-uncased` cho các tác vụ hạ nguồn; nhóm không huấn luyện BERT từ đầu.
 
-This repository collects the group's BERT fine-tuning code, experimental decisions, dataset notes, plan, results, and report. The completed experiments fine-tune the public `google-bert/bert-base-uncased` checkpoint.
+## Các thí nghiệm
 
-## Experiments
-
-| Task | Status | Main result |
+| Tác vụ | Trạng thái | Kết quả chính |
 | --- | --- | --- |
-| SST-2 sentiment classification | Completed: baseline, four learning-rate runs, five final seeds | Validation accuracy across five seeds: **92.96% ± 0.33 percentage points**; exported seed 100 model: **93.46%** |
-| SQuAD v1.1 extractive question answering | Completed: one run, seed 42 | Dev: **80.68 EM / 88.37 F1** on 10,570 questions |
-| SWAG multiple choice | Notebook only; no run results were found in the source artifacts | Not reported as a completed experiment |
+| Phân loại cảm xúc SST-2 | Đã hoàn thành: một lượt baseline, bốn lượt thử learning rate và năm seed cuối | Accuracy trung bình trên validation qua năm seed: **92,96% ± 0,33 điểm phần trăm**; mô hình seed 100 được xuất: **93,46%** |
+| Hỏi đáp trích xuất SQuAD v1.1 | Đã hoàn thành một lượt, seed 42 | Tập dev gồm 10.570 câu hỏi: **EM 80,68 / F1 88,37** |
+| Trắc nghiệm SWAG | Hiện chỉ có notebook; chưa tìm thấy kết quả thực nghiệm trong các tệp hiện có | Chưa được tính là thí nghiệm đã hoàn thành |
 
-See [the experiment plan](docs/experiment-plan.md), [decision log](docs/decisions.md), and [dataset notes](docs/datasets.md) for scope and methodology. Results are preserved in `results/`; the Vietnamese report source and rendered PDF are in `report/`.
+Xem [kế hoạch thực nghiệm](docs/experiment-plan.md), [nhật ký quyết định](docs/decisions.md) và [ghi chú bộ dữ liệu](docs/datasets.md) để biết phạm vi và phương pháp. Kết quả được lưu trong `results/`; mã nguồn báo cáo tiếng Việt và bản PDF nằm trong `report/`.
 
-## Repository map
+## Cấu trúc kho lưu trữ
 
-- `notebooks/` — Google Colab notebooks for SST-2 and SQuAD; SWAG is retained as an unrun notebook.
-- `docs/` — experiment plan, decisions, and dataset provenance/handling notes.
-- `results/sst2/` — aggregate metrics, GLUE test predictions (unlabeled), and per-run summaries/history.
-- `results/squad/` — training configuration, Trainer state/logs, dev metrics, and dev predictions.
-- `report/` — LaTeX source, figures, and the rendered PDF report.
+- `notebooks/` — Notebook Google Colab cho SST-2 và SQuAD; notebook SWAG được giữ lại nhưng chưa có kết quả chạy.
+- `docs/` — Kế hoạch, các quyết định và ghi chú về nguồn gốc, cách xử lý bộ dữ liệu.
+- `results/sst2/` — Metric tổng hợp, dự đoán trên tập test GLUE (không có nhãn) và lịch sử/tóm tắt từng lượt chạy.
+- `results/squad/` — Cấu hình huấn luyện, trạng thái và log của Trainer, metric cùng dự đoán trên tập dev.
+- `report/` — Mã nguồn LaTeX, hình minh họa và báo cáo PDF.
 
-Raw datasets and model checkpoints are not copied into this repository. The notebooks download datasets and the public BERT checkpoint when run. Experiment outputs were gathered from the group's existing artifacts; rerunning a notebook may produce slightly different metrics due to runtime and library versions.
+Dữ liệu gốc và checkpoint mô hình không được chép vào kho lưu trữ này. Khi chạy, các notebook sẽ tải bộ dữ liệu và checkpoint BERT công khai. Kết quả thực nghiệm được tập hợp từ các tệp hiện có của nhóm; chạy lại notebook có thể cho metric hơi khác do môi trường và phiên bản thư viện.
 
-## Running the notebooks
+## Cách chạy notebook
 
-Open a notebook in Google Colab, select a GPU runtime, and run cells from top to bottom. Each notebook installs its stated dependencies and stores checkpoints/results in Google Drive. Read the notebook configuration before starting: SST-2 defaults to the baseline, while the sweep and five-seed stages are optional flags; SQuAD runs one fixed configuration.
+Mở notebook bằng Google Colab, chọn môi trường chạy GPU và thực thi các ô theo thứ tự từ trên xuống. Mỗi notebook sẽ cài các thư viện cần thiết và lưu checkpoint/kết quả vào Google Drive. Hãy xem cấu hình trong notebook trước khi chạy: SST-2 mặc định chỉ chạy baseline; các giai đoạn dò learning rate và chạy năm seed được bật tùy chọn bằng cờ cấu hình. SQuAD chạy một cấu hình cố định.
 
-The SST-2 notebook uses `nyu-mll/glue` / `sst2`; the SQuAD notebook uses the Hugging Face `squad` dataset. For details and known version limits, see [dataset notes](docs/datasets.md).
+Notebook SST-2 tải bộ dữ liệu `nyu-mll/glue` với cấu hình `sst2`; notebook SQuAD dùng bộ dữ liệu `squad` trên Hugging Face. Xem [ghi chú bộ dữ liệu](docs/datasets.md) để biết thêm chi tiết và các giới hạn về phiên bản.
 
-## Report
+## Biên dịch báo cáo
 
-Build the report from `report/` with XeLaTeX (run it twice to refresh references):
+Biên dịch báo cáo bằng XeLaTeX trong thư mục `report/` (chạy hai lần để cập nhật tham chiếu):
 
 ```bash
 cd report
@@ -55,4 +53,4 @@ xelatex main.tex
 xelatex main.tex
 ```
 
-Replace the student, institution/course, and contact placeholders in `report/main.tex` before submission.
+Trước khi nộp, hãy thay các thông tin mẫu về sinh viên, khoa/trường, học phần và email liên hệ trong `report/main.tex`.
