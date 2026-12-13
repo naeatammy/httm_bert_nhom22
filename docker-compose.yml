@@ -1,0 +1,16 @@
+services:
+  bert-demo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        TORCH_VERSION: "2.6.0"
+        TORCH_INDEX_URL: "https://download.pytorch.org/whl/cpu"
+    image: bert-demo:latest
+    container_name: bert-demo
+    ports:
+      - "8501:8501"
+    environment:
+      - OMP_NUM_THREADS=4
+      - MKL_NUM_THREADS=4
+    restart: unless-stopped

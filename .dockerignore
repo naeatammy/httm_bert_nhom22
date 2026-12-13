@@ -1,0 +1,36 @@
+# Version control & IDE
+.git/
+.gitignore
+.vscode/
+.idea/
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+venv/
+.venv/
+env/
+
+# Non-runtime project documents & notebooks
+notebook/
+template-doc/
+BERT.pdf
+main.pdf
+Yeu-cau-thi-CK.txt
+*.zip
+*.tar
+*.tar.gz
+
+# OS metadata
+desktop.ini
+Thumbs.db
+.DS_Store
+
+# Docker files themselves
+Dockerfile*
+docker-compose*.yml
+.dockerignore

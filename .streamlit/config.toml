@@ -1,0 +1,4 @@
+[server]
+# Prevent Windows watchdog + PyTorch (torch.classes) conflict that can drop Streamlit sessions
+fileWatcherType = "none"
+runOnSave = false

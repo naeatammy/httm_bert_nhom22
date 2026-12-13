@@ -1,0 +1,12 @@
+# Core ML / NLP (PyTorch with CUDA is assumed pre-installed on local GPU machine;
+# if running on a fresh CPU-only environment, also install torch>=2.2)
+transformers>=4.46.3,<5
+safetensors>=0.4.3
+scikit-learn>=1.5.0
+numpy>=1.26.0
+pandas>=2.2.0
+
+# Demo Web UI & Visualization
+streamlit>=1.38.0
+matplotlib>=3.9.0
+plotly>=5.24.0
