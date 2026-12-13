@@ -45,12 +45,12 @@ Notebook SST-2 tải bộ dữ liệu `nyu-mll/glue` với cấu hình `sst2`; n
 
 ## Biên dịch báo cáo
 
-Biên dịch báo cáo bằng XeLaTeX trong thư mục `report/` (chạy hai lần để cập nhật tham chiếu):
+Biên dịch báo cáo bằng pdfLaTeX trong thư mục `report/` (chạy hai lần để cập nhật tham chiếu):
 
 ```bash
 cd report
-xelatex main.tex
-xelatex main.tex
+pdflatex main.tex
+pdflatex main.tex
 ```
 
 Trước khi nộp, hãy thay các thông tin mẫu về sinh viên, khoa/trường, học phần và email liên hệ trong `report/main.tex`.
